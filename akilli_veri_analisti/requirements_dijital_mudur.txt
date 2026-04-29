@@ -1,0 +1,32 @@
+# ─── Temel (Mevcut) ───────────────────────────────────────────────────────────
+pyodbc>=4.0
+pandas>=2.0
+openpyxl>=3.1
+python-dotenv>=1.0
+llama-cpp-python>=0.2
+streamlit>=1.35
+plotly>=5.20
+scikit-learn>=1.4
+
+# ─── Yeni: E-posta / Bildirim ─────────────────────────────────────────────────
+pywhatkit>=5.4
+
+# ─── Yeni: OCR ────────────────────────────────────────────────────────────────
+easyocr>=1.7
+pdfplumber>=0.11
+pillow>=10.0
+pymupdf>=1.24
+
+# ─── Yeni: Sesli Komut (STT) ──────────────────────────────────────────────────
+faster-whisper>=1.0
+sounddevice>=0.5
+soundfile>=0.12
+
+# ─── Yeni: Windows Bildirim / Outlook ─────────────────────────────────────────
+pywin32>=306
+winotify>=1.1
+
+# ─── Opsiyonel: Google Drive ──────────────────────────────────────────────────
+# google-api-python-client>=2.0
+# google-auth-httplib2
+# google-auth-oauthlib

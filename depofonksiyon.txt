@@ -1,0 +1,8 @@
+# Mikro ERP ozel fonksiyon notlari
+#
+# Bu dosya SQL hata duzeltme adiminda LLM promptuna eklenir.
+# Kendi Mikro kurulumunuzdaki scalar/table-valued fonksiyonlari buraya ekleyin.
+#
+# Ornek format:
+# dbo.fn_DepodakiMiktar(stok_kodu, depo_no) -> ilgili stok icin depo bazli miktar dondurur.
+# dbo.fn_KurCevrim(tutar, doviz_cinsi, tarih) -> belirtilen tarihte TL karsiligini hesaplar.

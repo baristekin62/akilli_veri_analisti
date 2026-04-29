@@ -1,0 +1,11 @@
+select
+        CAST(ss.sas_create_date AS DATE) as Kayit        ,
+        cast(SS.sas_belge_tarih as DATE) AS Belge_Tarihi ,
+        CONCAT(ss.sas_evrak_no_seri,'-',ss.sas_evrak_no_sira)
+from
+        SATINALMA_SARTLARI ss
+WHERE
+        CAST(ss.sas_basla_tarih AS DATE)>=CAST('01.02.2025' AS DATE)
+AND     CAST(ss.sas_create_date AS DATE)<>cast(SS.sas_belge_tarih as DATE)
+order by
+        convert(date,ss.sas_create_date,102) asc;

@@ -1,0 +1,127 @@
+USE [MikroDB_V16_OZEN_GROSS]
+GO
+/****** Object:  UserDefinedFunction [dbo].[fn_DepodaMevcutStoklar]    Script Date: 27.04.2026 13:15:14 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+ALTER  FUNCTION [dbo].[fn_DepodaMevcutStoklar](@depo int,@tarih datetime)
+RETURNS TABLE AS
+RETURN
+(
+SELECT TOP 100 PERCENT
+sth_stok_kod
+FROM dbo.STOK_HAREKETLERI WITH (NOLOCK)
+WHERE (sth_miktar<>0)
+AND
+((sth_tarih<=@tarih) OR (@tarih<='1900-1-1') OR (@tarih is NULL)) AND
+(
+((sth_tip=0) and ((sth_giris_depo_no=@depo) OR (@depo=0))) OR
+((sth_tip=1) and ((sth_cikis_depo_no=@depo) OR (@depo=0))) OR
+((sth_tip=2) AND (sth_giris_depo_no=@depo) AND (sth_giris_depo_no<>sth_cikis_depo_no)) OR
+((sth_tip=2) AND (sth_cikis_depo_no=@depo) AND (sth_giris_depo_no<>sth_cikis_depo_no))
+)
+AND
+(NOT (sth_cins in (9,15)))
+GROUP BY sth_stok_kod
+HAVING SUM(CASE
+WHEN (sth_tip=0) OR ((sth_tip=2) AND (sth_giris_depo_no=@depo)) THEN sth_miktar
+WHEN (sth_tip=1) OR ((sth_tip=2) AND (sth_cikis_depo_no=@depo)) THEN (-1) * sth_miktar
+ELSE 0
+END)>0
+)
+**************************************************************************
+USE [MikroDB_V16_OZEN_GROSS]
+GO
+/****** Object:  UserDefinedFunction [dbo].[fn_DepodaKalanliStoklar]    Script Date: 27.04.2026 13:15:07 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+ALTER  FUNCTION [dbo].[fn_DepodaKalanliStoklar](@depo int,@tarih datetime)
+RETURNS TABLE AS
+RETURN
+(
+SELECT TOP 100 PERCENT
+sth_stok_kod
+FROM dbo.STOK_HAREKETLERI WITH (NOLOCK)
+WHERE (sth_miktar<>0)
+AND
+((sth_tarih<=@tarih) OR (@tarih<='1900-1-1') OR (@tarih is NULL)) AND
+(
+((sth_tip=0) and ((sth_giris_depo_no=@depo) OR (@depo=0))) OR
+((sth_tip=1) and ((sth_cikis_depo_no=@depo) OR (@depo=0))) OR
+((sth_tip=2) AND (sth_giris_depo_no=@depo) AND (sth_giris_depo_no<>sth_cikis_depo_no)) OR
+((sth_tip=2) AND (sth_cikis_depo_no=@depo) AND (sth_giris_depo_no<>sth_cikis_depo_no))
+)
+AND
+(NOT (sth_cins in (9,15)))
+GROUP BY sth_stok_kod
+HAVING SUM(CASE
+WHEN (sth_tip=0) OR ((sth_tip=2) AND (sth_giris_depo_no=@depo)) THEN sth_miktar
+WHEN (sth_tip=1) OR ((sth_tip=2) AND (sth_cikis_depo_no=@depo)) THEN (-1) * sth_miktar
+ELSE 0
+END)<>0
+)
+************************************************************************
+USE [MikroDB_V16_OZEN_GROSS]
+GO
+/****** Object:  UserDefinedFunction [dbo].[fn_DepoAlislari]    Script Date: 27.04.2026 13:14:55 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+ALTER FUNCTION [dbo].[fn_DepoAlislari]( @stokkod  nvarchar(25),
+@ilktar   datetime,
+@sontar   datetime,
+@Depolarstr nvarchar(MAX) = '',
+@HareketTipSetStr nvarchar(MAX) = '',
+@EvrakTipSetStr nvarchar(MAX) = '',
+@DvzCinsi tinyint)
+RETURNS TABLE AS
+RETURN
+(
+Select
+SUM ( CASE
+WHEN (sth_tip=0) AND (sth_normal_iade=0) AND (STH_DEGERFARKI_MI=0) THEN sth_miktar
+WHEN (sth_tip=1) AND (sth_normal_iade=1) AND (STH_DEGERFARKI_MI=0) THEN sth_miktar * (-1)
+WHEN (sth_tip=2) AND (dbo.fn_no_ok(sth_giris_depo_no,@Depolarstr)=1) THEN sth_miktar
+ELSE 0
+END) AS [msg_S_0064],
+SUM ( CASE
+WHEN (sth_normal_iade=0) THEN
+sth_tutar *
+Case
+When @DvzCinsi = 0 Then sth_har_doviz_kuru
+When @DvzCinsi = 1 Then sth_har_doviz_kuru / sth_alt_doviz_kuru
+When @DvzCinsi = 2 Then sth_har_doviz_kuru / sth_stok_doviz_kuru
+End
+WHEN (sth_normal_iade=1) THEN
+sth_tutar * (-1) *
+Case
+When @DvzCinsi = 0 Then sth_har_doviz_kuru
+When @DvzCinsi = 1 Then sth_har_doviz_kuru / sth_alt_doviz_kuru
+When @DvzCinsi = 2 Then sth_har_doviz_kuru / sth_stok_doviz_kuru
+End
+END) AS [msg_S_0182],
+SUM ( CASE
+WHEN sth_normal_iade=0 THEN (CASE WHEN @DvzCinsi=0 THEN STH_NET_DEGER_ANA WHEN @DvzCinsi=1 THEN STH_NET_DEGER_ALT ELSE STH_NET_DEGER_STOK_ORJ END)
+ELSE (-1)* (CASE WHEN @DvzCinsi=0 THEN STH_NET_DEGER_ANA WHEN @DvzCinsi=1 THEN STH_NET_DEGER_ALT ELSE STH_NET_DEGER_STOK_ORJ END)
+END ) AS [msg_S_0195],
+SUM ( CASE
+WHEN sth_normal_iade=0 THEN (CASE WHEN @DvzCinsi=0 THEN STH_VERGILI_NET_DEGER_ANA WHEN @DvzCinsi=1 THEN STH_VERGILI_NET_DEGER_ALT ELSE STH_VERGILI_NET_DEGER_STOK_ORJ END)
+ELSE (-1)* (CASE WHEN @DvzCinsi=0 THEN STH_VERGILI_NET_DEGER_ANA WHEN @DvzCinsi=1 THEN STH_VERGILI_NET_DEGER_ALT ELSE STH_VERGILI_NET_DEGER_STOK_ORJ END)
+END )  AS [msg_S_2648]
+from dbo.STOK_HAREKETLERI_VIEW_WITH_INDEX_04 WITH (NOLOCK)
+Where
+(sth_stok_kod=@stokkod) AND
+(sth_tarih>=@ilktar) AND
+(sth_tarih<=@sontar) AND
+(
+((sth_tip=0) AND (sth_normal_iade=0) AND (dbo.fn_no_ok(sth_giris_depo_no,@Depolarstr)=1)) OR
+((sth_tip=1) AND (sth_normal_iade=1) AND (dbo.fn_no_ok(sth_cikis_depo_no,@Depolarstr)=1)) OR
+((sth_tip=2) AND (dbo.fn_no_ok(sth_giris_depo_no,@Depolarstr)=1))
+) AND
+(dbo.fn_str_ok(sth_tip,@HareketTipSetStr)=1) AND
+(dbo.fn_str_ok(sth_cins,@EvrakTipSetStr)=1)
+)

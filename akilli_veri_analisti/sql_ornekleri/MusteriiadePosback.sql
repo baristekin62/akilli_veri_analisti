@@ -1,0 +1,25 @@
+SELECT 
+    CONVERT(varchar(MAX), [TARIH], 104) AS [TARIH],
+    [KASANO],
+    [PFISNO] AS [FÝÞ NO],
+    RIGHT('0' + LEFT(CAST([SAAT] AS VARCHAR(6)), LEN([SAAT]) - 4), 2) + ':' +
+    RIGHT('0' + LEFT(CAST([SAAT] AS VARCHAR(6)), LEN([SAAT]) - 2), 2) + ':' +
+    RIGHT('0' + CAST([SAAT] AS VARCHAR(6)), 2) AS [SAAT],
+	sto_isim as [STOK ADI],
+	[MIKTAR],
+    [BIRFIAT] AS [BÝRÝM FÝYAT],
+	[TUTAR],
+   [ADSOYAD] AS [KASÝYER]
+FROM 
+    [GRFARKSERVER].[Posback].[dbo].[SATTD011] WITH(NOLOCK)
+	INNER JOIN [MikroDB_V16_OZEN_GROSS].[dbo].[STOKLAR] ON sto_kod=[STKKOD]
+	INNER JOIN [GRFARKSERVER].[PosBack].[dbo].[PERTT005] ON [PERNO]=[KASIYER]
+WHERE 
+    [MAGNO] = @unit
+    AND [TARIH] >=@P0 and [TARIH]<=@P1
+    AND [BELGETIP] = '2'
+	ORDER BY [TARIH] ASC
+
+
+
+

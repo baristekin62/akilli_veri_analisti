@@ -1,0 +1,29 @@
+
+SELECT 
+    MF.his_muhkod AS 'Hesap Kodu',
+    MF.his_kod AS 'Gider Kodu',
+    MF.his_isim AS 'Gider Adı',
+    cha_aciklama as 'Açıklama',
+    cha_karsisrmrkkodu AS 'Sorumluluk Kod',
+    SM.som_isim AS 'Sorumluluk Merkezi',
+    ROUND(sum(CHA_CARI_MEBLAG_VERGISIZ_ANA), 2) AS 'Borç',
+	cha_kasa_hizmet
+FROM CARI_HESAP_HAREKETLERI_FULL_VIEW WITH (NOLOCK)
+LEFT JOIN MASRAF_HESAPLARI MF WITH (NOLOCK) ON MF.his_kod = cha_kasa_hizkod
+LEFT JOIN (
+    SELECT DISTINCT som_kod, som_isim 
+    FROM SORUMLULUK_MERKEZLERI WITH (NOLOCK)
+) SM ON SM.som_kod = cha_karsisrmrkkodu
+WHERE cha_kasa_hizkod BETWEEN '689' AND '780' and 
+cha_tarihi>='20250501' and cha_tarihi<='20250531' and cha_tip=1
+  AND cha_kasa_hizkod NOT LIKE '760.05.001%'
+GROUP BY 
+    MF.his_muhkod,
+    MF.his_kod,
+    MF.his_isim,
+	cha_karsisrmrkkodu,
+		cha_kasa_hizmet,
+	SM.som_isim,
+	cha_kasa_hizkod,cha_aciklama
+ORDER BY 
+cha_kasa_hizkod

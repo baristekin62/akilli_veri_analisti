@@ -1,0 +1,34 @@
+select 
+CONVERT(VARCHAR(MAX),S1.[TARIH],104) AS 'Tarih',
+ RIGHT('0' + LEFT(CAST(S1.[SAAT] AS VARCHAR(6)), LEN(S1.[SAAT]) - 4), 2) + ':' +
+ RIGHT('0' + LEFT(CAST(S1.[SAAT] AS VARCHAR(6)), LEN(S1.[SAAT]) - 2), 2) + ':' +
+ RIGHT('0' + CAST(S1.[SAAT] AS VARCHAR(6)), 2) AS [SAAT],
+S1.[KASANO],
+    S1.[PFISNO] as 'Fiþ No',
+	S1.[STKKOD],
+	dbo.fn_StokIsmi(S1.[STKKOD]) as 'Stok Adý',
+	(S1.[MIKTAR]),
+	S1.[BIRFIAT],
+	S1.[TUTAR],
+	  CASE 
+        WHEN S1.[MUSNO] = '' THEN 'NÝHAÝ TÜKETÝCÝ'
+        ELSE M.[Ad]
+    END AS [MÜÞTERÝ ADI],
+    P.[ADSOYAD] AS [KASÝYER]
+	from [GRFARKSERVER].[PosBack].[dbo].[SATTD011] S1
+ LEFT JOIN select * [GRFARKSERVER].[PosbackPromosyon].[dbo].[MusteriKart] M  WITH(NOLOCK) ON S1.[MUSNO] = M.[KartNo]
+	 LEFT JOIN [GRFARKSERVER].[PosBack].[dbo].[PERTT005] P WITH(NOLOCK) ON P.[PERNO] = S1.[KASIYER]
+WHERE S1.[MAGNO] = @unit --AND S1.[PFISNO]=83
+    AND S1.[TARIH] >=@P0
+    AND S1.[TARIH] <=@P1
+and [ISLEM]=0 AND [SNO]>0 AND [ISLEMB]=0
+GROUP BY S1.[KASANO],
+    S1.[PFISNO] ,
+	S1.[STKKOD],
+	S1.[MIKTAR],
+	S1.[TARIH],
+	S1.[SAAT],
+	S1.[MUSNO],M.[AD],P.[ADSOYAD],S1.[TUTAR],S1.[BIRFIAT]
+	ORDER BY 
+	S1.[KASANO] ASC,
+	S1.[SAAT] ASC;

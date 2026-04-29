@@ -1,0 +1,3 @@
+stok kodu
+stok adı
+kategori 1 ve 2 

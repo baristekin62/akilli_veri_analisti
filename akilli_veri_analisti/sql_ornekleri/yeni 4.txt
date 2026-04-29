@@ -1,0 +1,64 @@
+DECLARE @BaslangicTarihi DATE = '20250519';
+ DECLARE @BitisTarihi DATE = '20250519'; 
+
+WITH DateRange AS (
+        SELECT @BaslangicTarihi AS TARIH -- Just get the single day
+    ),
+    MagazaList AS (
+        SELECT 101 AS MAGNO, 'ATAEVLER' AS Magaza_Adi UNION ALL
+        SELECT 102, 'ERIKLI' UNION ALL
+        SELECT 103, 'KUTAHYA' UNION ALL
+        SELECT 104, 'IHSANIYE' 
+    ),
+    MagazaDates AS (
+        SELECT ml.MAGNO, ml.Magaza_Adi, d.TARIH
+        FROM MagazaList ml CROSS JOIN DateRange d
+    ),
+    SatTM_Agg AS (
+        SELECT
+            s10.MAGNO,
+            CONVERT(DATE, s10.TARIH, 104) AS Tarih,
+            SUM(CASE
+                    WHEN s10.ISLEM = '0' THEN (s10.BRUTTUT - s10.KDVTUT)
+                    ELSE 0
+                END) - SUM(CASE
+                    WHEN s10.ISLEM = '0' AND s10.BELGETIP IN ('2','6') THEN (s10.BRUTTUT - s10.KDVTUT)
+                    ELSE 0
+                END) AS Net_Tutar
+        FROM [GRFARKSERVER].[PosBack].[dbo].[SATTM010] s10
+        WHERE CONVERT(DATE, s10.TARIH, 104) = @BaslangicTarihi
+          AND s10.MAGNO IN (101,102,103,104)
+        GROUP BY s10.MAGNO, CONVERT(DATE, s10.TARIH, 104)
+    ),
+    SatTD_Agg AS (
+        SELECT
+            s11.MAGNO,
+            CONVERT(DATE, s11.TARIH, 104) AS Tarih,
+            COUNT(DISTINCT CONCAT(s11.TARIH, '_', s11.KASANO, '_', s11.PFISNO, '_', s11.KASIYER)) AS Musteri_Sayisi
+        FROM [GRFARKSERVER].[PosBack].[dbo].[SATTD011] s11
+        WHERE CONVERT(DATE, s11.TARIH, 104) = @BaslangicTarihi
+          AND s11.SNO > 0 AND s11.ISLEMB = 0
+          AND s11.MAGNO IN (101,102,103,104)
+        GROUP BY s11.MAGNO, CONVERT(DATE, s11.TARIH, 104)
+    )
+    SELECT
+        CONVERT(VARCHAR(MAX), md.TARIH, 104),
+        md.Magaza_Adi,
+        FORMAT(ISNULL(s1.Net_Tutar, 0),'N2', 'tr-TR')as 'Ciro',
+       ISNULL(s2.Musteri_Sayisi, 0) as 'Müşteri Sayısı',
+
+        FORMAT(CASE
+            WHEN ISNULL(s2.Musteri_Sayisi, 0) = 0 THEN 0
+            ELSE ISNULL(s1.Net_Tutar, 0) / s2.Musteri_Sayisi
+        END ,'N2', 'tr-TR') as 'Sepet TL'
+    FROM MagazaDates md
+    LEFT JOIN SatTM_Agg s1 ON md.MAGNO = s1.MAGNO AND md.TARIH = s1.Tarih
+    LEFT JOIN SatTD_Agg s2 ON md.MAGNO = s2.MAGNO AND md.TARIH = s2.Tarih
+    ORDER BY md.TARIH,
+        CASE md.Magaza_Adi
+            WHEN 'ATAEVLER' THEN 1
+            WHEN 'ERIKLI' THEN 2
+            WHEN 'KUTAHYA' THEN 3
+            WHEN 'IHSANIYE' THEN 4
+            ELSE 5
+        END;

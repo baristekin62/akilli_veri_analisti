@@ -1,0 +1,146 @@
+;
+WITH tblBirimOzet AS
+(
+    SELECT d.TARIH,d.MAGNO,d.KASANO,d.PFISNO,d.SAAT,
+            STUFF((SELECT ',' + CAST(
+                      CASE d2.BIRIM
+                            WHEN 0 THEN CAST(SUM(d2.MIKTAR) AS INT)
+                            WHEN 1 THEN CAST(SUM(d2.MIKTAR) AS DECIMAL(10,2))
+                            WHEN 2 THEN CAST(SUM(d2.MIKTAR) AS DECIMAL(10,2))
+                            WHEN 3 THEN CAST(SUM(d2.MIKTAR) AS DECIMAL(10,2))
+                            WHEN 6 THEN CAST(SUM(d2.MIKTAR) AS INT)
+                            WHEN 7 THEN CAST(SUM(d2.MIKTAR) AS INT)
+                          END AS VARCHAR(50)) + ' ' +
+                      CASE d2.BIRIM
+                            WHEN 0 THEN 'Adet'
+                            WHEN 1 THEN 'KG'
+                            WHEN 2 THEN 'Metre'
+                            WHEN 3 THEN 'Litre'
+                            WHEN 6 THEN 'Koli'
+                            WHEN 7 THEN 'Paket'
+                          END
+                    FROM [GRFARKSERVER].[PosBack].[dbo].[SATTD011] d2 WITH(NOLOCK)
+                    WHERE d2.TARIH = d.TARIH AND d2.MAGNO = d.MAGNO AND d2.KASANO = d.KASANO
+                      AND d2.PFISNO = d.PFISNO AND d2.SAAT = d.SAAT
+                    GROUP BY d2.BIRIM
+                    FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),1,1,'') AS BIRIMLER
+    FROM [GRFARKSERVER].[PosBack].[dbo].[SATTD011] d WITH(NOLOCK)
+    GROUP BY d.TARIH,d.MAGNO,d.KASANO,d.PFISNO,d.SAAT
+),
+tblGRP AS
+(
+    SELECT d.TARIH,d.MAGNO,d.KASANO,d.PFISNO,d.SAAT,
+            STUFF((SELECT DISTINCT ',' +
+                      CASE s.GRPNO
+                            WHEN '400.50' THEN 'EV TEMIZLIK GERECLERI'
+                            WHEN '800.10' THEN 'HEDIYE KART'
+                            WHEN '900.10' THEN 'TICARI SARF'
+                            WHEN '100.10' THEN 'ATISTIRMALIK / MAMA / KURUYEMIS / TOZ TATLI'
+                            WHEN '100.20' THEN 'KAHVALTI / ICECEK / TUTUN'
+                            WHEN '100.30' THEN 'TEMEL GIDA'
+                            WHEN '200.10' THEN 'TAZE GIDA SERVIS'
+                            WHEN '200.20' THEN 'TAZE GIDA PAKETLI'
+                            WHEN '200.30' THEN 'MANAV'
+                            WHEN '300.10' THEN 'TEMIZLIK / TEMIZLIK KAGITLARI'
+                            WHEN '300.20' THEN 'HIJYENIK KAGIT URUNLERI / BEBEK BAKIM'
+                            WHEN '300.30' THEN 'KISISEL BAKIM URUNLERI'
+                            WHEN '400.10' THEN 'TEKSTIL / ZUCCACIYE'
+                            WHEN '400.20' THEN 'ELEKTRONIK / HIRDAVAT / OYUNCAK / KIRTASIYE'
+                            WHEN '400.30' THEN 'SARF'
+                            WHEN '400.40' THEN 'EVCIL HAYVAN URUNLERI'
+                            ELSE 'DIGER'
+                          END
+                    FROM [GRFARKSERVER].[PosBack].[dbo].[SATTD011] d2 WITH(NOLOCK)
+                    LEFT JOIN  [GRFARKSERVER].[PosBack].[dbo].[STKTM010] s WITH(NOLOCK) ON d2.STKKOD = s.STKKOD
+                    WHERE d2.TARIH  = d.TARIH AND d2.MAGNO  = d.MAGNO AND d2.KASANO = d.KASANO
+                      AND d2.PFISNO = d.PFISNO AND d2.SAAT   = d.SAAT
+                    FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),1,1,'') AS GRUPLAR
+    FROM [GRFARKSERVER].[PosBack].[dbo].[SATTD011] d WITH(NOLOCK)
+    GROUP BY d.TARIH,d.MAGNO,d.KASANO,d.PFISNO,d.SAAT
+),
+tblBaseKDV AS
+(
+    SELECT TARIH,MAGNO,KASANO,PFISNO,SAAT,KDV,
+        SUM(CASE WHEN ISLEM = '0' THEN 1 ELSE -1 END * (ISNULL(TUTAR,0) - ISNULL(SATIRIND,0) - ISNULL(GENIND,0))) BRUTTUT,
+        SUM(CASE WHEN ISLEM = '0' THEN 1 ELSE -1 END * ISNULL(KDVTUT,0)) KDVTUT
+    FROM [GRFARKSERVER].[PosBack].[dbo].[SATTD011] WITH(NOLOCK)
+    GROUP BY TARIH,MAGNO,KASANO,PFISNO,SAAT,KDV
+),
+tblKDV AS
+(
+    SELECT TARIH,MAGNO,KASANO,PFISNO,SAAT,
+        MAX(CASE WHEN KDV = 20 THEN ROUND(100 * KDVTUT / KDV,2) ELSE NULL END) MATRAH_20,
+        MAX(CASE WHEN KDV = 20 THEN ROUND(KDVTUT,2) ELSE NULL END) KDVTUT_20,
+        MAX(CASE WHEN KDV = 10 THEN ROUND(100 * KDVTUT / KDV,2) ELSE NULL END) MATRAH_10,
+        MAX(CASE WHEN KDV = 10 THEN ROUND(KDVTUT,2) ELSE NULL END) KDVTUT_10,
+        MAX(CASE WHEN KDV = 1 THEN ROUND(100 * KDVTUT / KDV,2) ELSE NULL END) MATRAH_1,
+        MAX(CASE WHEN KDV = 1 THEN ROUND(KDVTUT,2) ELSE NULL END) KDVTUT_1,
+        MAX(CASE WHEN KDV = 0 THEN ROUND(BRUTTUT,2) ELSE NULL END) MATRAH_0
+    FROM tblBaseKDV
+    GROUP BY TARIH,MAGNO,KASANO,PFISNO,SAAT
+),
+tblBaseODEME AS
+(
+    SELECT o.TARIH,o.MAGNO,o.KASANO,o.PFISNO,o.SAAT,
+        CASE WHEN t.DIGER = '1' THEN 'DÝÐER'
+          ELSE CASE WHEN o.ODETIP = 0 THEN 'NAKÝT'
+                   ELSE CASE WHEN t.KREDIKART = '1' THEN 'KREDÝ' ELSE 'DÝÐER' END
+               END
+        END ODETUR
+    FROM  [GRFARKSERVER].[PosBack].[dbo].[SATTD009] o WITH(NOLOCK)
+    LEFT JOIN  [GRFARKSERVER].[PosBack].[dbo].[GENTM111] t WITH(NOLOCK) ON o.ODETIP = t.ODEKOD
+    WHERE o.ISLEM = 0 AND o.SNO > 0 AND o.IPTAL = 0
+),
+tblODEME AS
+(
+    SELECT o.TARIH,o.MAGNO,o.KASANO,o.PFISNO,o.SAAT,
+        STUFF((SELECT DISTINCT ',' + ODETUR
+               FROM tblBaseODEME
+               WHERE TARIH = o.TARIH AND MAGNO = o.MAGNO AND KASANO = o.KASANO AND PFISNO = o.PFISNO AND SAAT = o.SAAT
+               FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'),1,1,'') ODEMELER
+    FROM tblBaseODEME o WITH(NOLOCK)
+    GROUP BY o.TARIH,o.MAGNO,o.KASANO,o.PFISNO,o.SAAT
+),
+tblFisBaslik AS  
+(
+    SELECT DISTINCT TARIH, MAGNO, KASANO, PFISNO, SAAT, MUSNO,ISLEMB
+    FROM [GRFARKSERVER].[PosBack].[dbo].[SATTD011] WITH(NOLOCK)
+)
+ 
+SELECT
+    CONVERT(VARCHAR(MAX),B.TARIH,104) AS TARIH,
+    CASE B.MAGNO
+        WHEN 101 THEN 'Ataevler Þube'
+        WHEN 102 THEN 'Erikli Þube'
+        WHEN 103 THEN 'Kütahya Þube'
+        WHEN 104 THEN 'Ýhsaniye Þube'
+		WHEN 105 THAN 'Ýnegöl Þube'
+        WHEN 900 THEN 'Gülbahçe Þube'
+        ELSE 'Diðer Þube'
+    END AS MAGAZA,
+    A.Ad,
+    ISNULL(NULLIF(A.VergiTckNo,''),'11111111111') VERGINO,
+    ISNULL(C.MATRAH_0,0) + ISNULL(C.MATRAH_1,0) + ISNULL(C.MATRAH_10,0) + ISNULL(C.MATRAH_20,0) TOP_MATRAH,
+    ISNULL(C.KDVTUT_1,0) + ISNULL(C.KDVTUT_10,0) + ISNULL(C.KDVTUT_20,0) TOP_KDV,
+    ISNULL(C.MATRAH_20,0) MATRAH_20, ISNULL(C.KDVTUT_20,0) KDV_20,
+    ISNULL(C.MATRAH_10,0) MATRAH_10, ISNULL(C.KDVTUT_10,0) KDV_10,
+    ISNULL(C.MATRAH_1,0) MATRAH_1, ISNULL(C.KDVTUT_1,0) KDV_1,
+    ISNULL(C.MATRAH_0,0) MATRAH_0,
+    ISNULL(C.MATRAH_0,0) + ISNULL(C.MATRAH_1,0) + ISNULL(C.MATRAH_10,0) + ISNULL(C.MATRAH_20,0)
+      + ISNULL(C.KDVTUT_1,0) + ISNULL(C.KDVTUT_10,0) + ISNULL(C.KDVTUT_20,0) GENEL_TOPLAM ,
+      O.ODEMELER,
+    G.GRUPLAR,
+    BO.BIRIMLER
+FROM tblFisBaslik B 
+LEFT JOIN [GRFARKSERVER].[PosbackPromosyon].[dbo].[MusteriKart] A WITH(NOLOCK)
+    ON A.KartNo = B.MUSNO
+LEFT JOIN tblBirimOzet BO
+    ON BO.TARIH = B.TARIH AND BO.MAGNO = B.MAGNO AND BO.KASANO = B.KASANO AND BO.PFISNO = B.PFISNO AND BO.SAAT = B.SAAT 
+LEFT JOIN tblGRP G
+    ON G.TARIH = B.TARIH AND G.MAGNO = B.MAGNO AND G.KASANO = B.KASANO AND G.PFISNO = B.PFISNO AND G.SAAT = B.SAAT
+LEFT JOIN tblKDV C
+    ON b.TARIH = C.TARIH AND b.MAGNO = C.MAGNO AND B.KASANO = C.KASANO AND B.PFISNO = C.PFISNO AND B.SAAT = C.SAAT   
+LEFT JOIN tblODEME O WITH(NOLOCK)
+    ON O.TARIH = B.TARIH AND O.MAGNO = B.MAGNO AND O.KASANO = B.KASANO AND O.PFISNO = B.PFISNO AND O.SAAT = B.SAAT
+WHERE B.TARIH BETWEEN '20241201' AND '20241231'  and A.Efatura=1 AND B.ISLEMB=0
+ORDER BY B.TARIH ASC;

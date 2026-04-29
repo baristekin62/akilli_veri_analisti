@@ -1,0 +1,14 @@
+select dbo.fn_StokIsmi(sth_stok_kod) from STOK_HAREKETLERI WHERE cast(sth_cari_kodu as VARCHAR)=CAST(#13# AS VARCHAR)
+
+
+DECLARE @CariKod VARCHAR(50) = #13#;
+
+SELECT dbo.fn_StokIsmi(sth_stok_kod)
+FROM STOK_HAREKETLERI
+WHERE sth_cari_kodu = @CariKod;
+
+
+
+SELECT dbo.fn_StokIsmi(sth_stok_kod)
+FROM STOK_HAREKETLERI
+WHERE cast(sth_cari_kodu as VARCHAR(50) ) =cast( #13# as VARCHAR(50) )

@@ -1,0 +1,113 @@
+SELECT   TOP (100) PERCENT sto_Guid AS msg_S_0088, 
+sto_isim AS msg_S_0870,
+sto_kod AS msg_S_0078, 
+dbo.fn_StokSatisFiyati(sto_kod, 1, 0, 0) AS msg_S_0006, 
+dbo.fn_StokSatisFiyati(sto_kod, 1, 0, 2) AS [2. BİRİM FİYAT],
+dbo.fn_StokSatisFiyati(sto_kod, 1, 101, 0) AS [ATAEVLER FİYAT], 
+dbo.fn_StokSatisFiyati(sto_kod, 1, 102, 0) AS [ERİKLİ FİYAT], 
+dbo.fn_StokSatisFiyati(sto_kod, 1, 103, 0) AS [KÜTAHYA FİYAT], 
+dbo.fn_StokSatisFiyati(sto_kod, 1, 104, 0) AS [İHSANİYE FİYAT], 
+dbo.fn_StokSatisFiyati(sto_kod, 1, 900, 0) AS [GÜLBAHÇE FİYAT], 
+--dbo.fn_DovizIsmi(dbo.fn_StokFiyatDovizCinsi(sto_kod, 1, 0, 0)) AS msg_S_1173, 
+
+       ISNULL( (SELECT TOP 1 
+        sas_net_alis_kdvli
+        FROM dbo.SATINALMA_SARTLARI
+        WITH (NOLOCK, INDEX = NDX_SATINALMA_SARTLARI_07)
+        WHERE (sas_stok_kod=sto_kod AND (sas_depo_no=0 OR sas_depo_no is NULL)
+        AND sas_basla_tarih<=convert(nvarchar(10),getdate(),112)
+        AND (sas_bitis_tarih>=convert(nvarchar(10),getdate(),112) OR sas_bitis_tarih<='19101231'))
+                  ORDER BY sas_evrtipi DESC, sas_depo_no DESC, sas_basla_tarih DESC, sas_create_date DESC, sas_bitis_tarih DESC
+	    ),0) AS [KDV'li Son Maliyet],
+
+case dbo.fn_StokSatisFiyati(sto_kod, 1, 0, 0) when 0 then 0 else
+(1 -   
+   ( ISNULL( (SELECT TOP 1 
+        sas_net_alis_kdvli
+        FROM dbo.SATINALMA_SARTLARI
+        WITH (NOLOCK, INDEX = NDX_SATINALMA_SARTLARI_07)
+        WHERE (sas_stok_kod=sto_kod AND (sas_depo_no=0 OR sas_depo_no is NULL)
+        AND sas_basla_tarih<=convert(nvarchar(10),getdate(),112)
+        AND (sas_bitis_tarih>=convert(nvarchar(10),getdate(),112) OR sas_bitis_tarih<='19101231'))
+                  ORDER BY sas_evrtipi DESC, sas_depo_no DESC, sas_basla_tarih DESC, sas_create_date DESC, sas_bitis_tarih DESC
+	    ),0)
+   /dbo.fn_StokSatisFiyati(sto_kod, 1, 0, 0)
+))*100  end AS [Satıştan        Karlılık],
+
+
+
+--dbo.fn_DepodakiMiktar(sto_kod, 1, GETDATE()) AS [Merkez Depo],
+dbo.fn_DepodakiMiktar(sto_kod, 10, GETDATE()) AS [Gülbahçe Ana Depo],
+dbo.fn_DepodakiMiktar(sto_kod, 11, GETDATE()) AS [Gülbahçe İade Depo],
+--dbo.fn_DepodakiMiktar(sto_kod, 12000102, GETDATE()) AS [Gülbahçe İade İmha Depo],
+--dbo.fn_DepodakiMiktar(sto_kod, 12000110, GETDATE()) AS [Gülbahçe Nakliye Depo],
+--dbo.fn_DepodakiMiktar(sto_kod, 12000111, GETDATE()) AS [34 HY 7469 Araç Depo],
+--dbo.fn_DepodakiMiktar(sto_kod, 12000112, GETDATE()) AS [34 RR 4069 Araç Depo],
+--dbo.fn_DepodakiMiktar(sto_kod, 12000113, GETDATE()) AS [16 JAD 50 Araç Depo],
+dbo.fn_DepodakiMiktar(sto_kod, 101, GETDATE()) AS [Ataevler Depo],
+dbo.fn_DepodakiMiktar(sto_kod, 102, GETDATE()) AS [Erikli Depo],
+dbo.fn_DepodakiMiktar(sto_kod, 103, GETDATE()) AS [Kütahya Depo],
+dbo.fn_DepodakiMiktar(sto_kod, 104, GETDATE()) AS [İhsaniye Depo],
+dbo.fn_DepodakiMiktar(sto_kod, 900, GETDATE()) AS [Gülbahçe Satış Depo],
+--dbo.fn_DepodakiMiktar(sto_kod, 12100302, GETDATE()) AS [Kütahya İade-İmha Depo],
+
+dbo.fn_DepodakiMiktar(sto_kod, 10, GETDATE()) + dbo.fn_DepodakiMiktar(sto_kod, 101, GETDATE()) + dbo.fn_DepodakiMiktar(sto_kod, 102, GETDATE()) +  dbo.fn_DepodakiMiktar(sto_kod, 103, GETDATE()) + dbo.fn_DepodakiMiktar(sto_kod, 104, GETDATE()) +dbo.fn_DepodakiMiktar(sto_kod, 900, GETDATE()) AS [Ana Depo MİKTARLARI], 
+
+
+dbo.fn_EldekiMiktar(sto_kod) AS [msg_S_0165] /* MİKTAR */,
+
+sto_sat_cari_kod AS [CARİ KODU] /* CARİ KODU */ ,
+
+ISNULL(CARI_HESAPLAR.cari_unvan1,'-') AS [CARİ İSMİ] /* CARİ İSMİ */ ,
+
+ISNULL(STOK_REYONLARI.ryn_ismi,'-') AS [KATEGORİ 1] /* KATEGORİ 1 */ ,
+ISNULL(STOK_ANA_GRUPLARI.san_isim,'-') AS [KATEGORİ 2] /* ANA GRUP İSMİ */ ,
+ISNULL(STOK_ALT_GRUPLARI.sta_isim,'-') AS [KATEGORİ 3] /* ALT GRUP İSMİ */ ,
+ISNULL(STOK_SEKTORLERI.sktr_ismi,'-') AS [KATEGORİ 4] /* KATEGORİ 4 */ ,
+ISNULL(STOK_KALITE_KONTROL_TANIMLARI.KKon_ismi,'-') AS [KATEGORİ 5] /* KATEGORİ 1 */ ,
+ISNULL(STOK_KATEGORILERI.ktg_isim,'-') AS [KATEGORİ6] /* KATEGORİ İSMİ */ ,
+--ISNULL(STOK_URETICILERI.urt_ismi,'-') AS [msg_S_0019] /* ÜRETİCİ İSMİ */ ,
+ISNULL(STOK_MARKALARI.mrk_ismi,'-') AS [msg_S_0025] /* MARKA İSMİ*/ ,
+
+dbo.fn_PersFullName(1,sto_urun_sorkod) AS [msg_S_0017] /* ÜRÜN SORUMLUSU İSMİ */ ,
+
+sto_hammadde_kodu AS [Tedarik Tipi] /* TEDARİK TİPİ */ ,
+sto_pasif_fl  AS [Aktif/Pasif],
+
+sto_birim1_ad AS [BİRİMİ] /* BİRİM1 ADI */ ,
+sto_birim2_ad AS [BİRİM 2] /* BİRİM2 ADI */ ,
+sto_birim2_katsayi [BİRİM2 İÇERİĞİ] ,
+sto_birim3_ad AS [BİRİM 3] /* BİRİM3 ADI */ ,
+sto_birim3_katsayi [BİRİM3 İÇERİĞİ] ,
+sto_birim4_ad AS [BİRİM 4] /* BİRİM4 ADI */ ,
+sto_birim4_katsayi [BİRİM4 İÇERİĞİ] ,
+
+
+(SELECT TOP 1 BARKOD_TANIMLARI.bar_kodu
+FROM BARKOD_TANIMLARI BARKOD_TANIMLARI
+WHERE BARKOD_TANIMLARI.bar_stokkodu = STOKLAR.sto_kod and bar_master=1 ) AS [BARKODU]
+
+FROM     dbo.STOKLAR WITH (NOLOCK)
+LEFT OUTER JOIN STOK_KATEGORILERI STOK_KATEGORILERI ON
+(STOK_KATEGORILERI.ktg_kod = sto_kategori_kodu)
+LEFT OUTER JOIN STOK_ANA_GRUPLARI STOK_ANA_GRUPLARI ON
+(STOK_ANA_GRUPLARI.san_kod = sto_anagrup_kod)
+LEFT OUTER JOIN STOK_ALT_GRUPLARI STOK_ALT_GRUPLARI ON
+(STOK_ALT_GRUPLARI.sta_kod = sto_altgrup_kod)
+
+--LEFT OUTER JOIN STOK_URETICILERI STOK_URETICILERI ON
+--(STOK_URETICILERI.urt_kod = sto_uretici_kodu)
+LEFT OUTER JOIN STOK_REYONLARI STOK_REYONLARI ON
+(STOK_REYONLARI.ryn_kod = sto_reyon_kodu)
+LEFT OUTER JOIN STOK_SEKTORLERI STOK_SEKTORLERI ON
+(STOK_SEKTORLERI.sktr_kod = sto_sektor_kodu)
+
+LEFT OUTER JOIN STOK_KALITE_KONTROL_TANIMLARI STOK_KALITE_KONTROL_TANIMLARI ON
+(STOK_KALITE_KONTROL_TANIMLARI.KKon_kod = sto_kalkon_kodu)
+
+LEFT OUTER JOIN STOK_MARKALARI STOK_MARKALARI ON
+(STOK_MARKALARI.mrk_kod = sto_marka_kodu)
+LEFT OUTER JOIN dbo.CARI_HESAPLAR CARI_HESAPLAR ON
+(CARI_HESAPLAR.cari_kod = sto_sat_cari_kod)
+
+ORDER BY sto_isim

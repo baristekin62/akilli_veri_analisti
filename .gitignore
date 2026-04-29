@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+.rag_index/
+ciktilar/
+ciktilar_*/
+streamlit_giris*.log
+ogrenme_notlari.txt
